@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+node_modules/
+*.log
+*.sqlite*
+*.db*
+*.jsonl*
+*.ndjson
+*.zip
+.env*
+.codex/
+history-bridge-backups/
+*.json
+!examples/demo.json

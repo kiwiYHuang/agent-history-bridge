@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "format": "dsh-agent-history-bridge",
+  "tasks": [
+    {
+      "id": "demo-one",
+      "source": "claude",
+      "title": "demo-shop · Checkout",
+      "messages": [
+        {"role": "user", "text": "What should an empty cart show?", "ts": "2026-01-10T10:00:00Z"},
+        {"role": "assistant", "text": "Show a link to continue shopping.", "ts": "2026-01-10T10:01:00Z"}
+      ]
+    },
+    {
+      "id": "demo-two",
+      "source": "workbuddy",
+      "title": "demo-shop · Checkout",
+      "messages": [
+        {"role": "assistant", "text": "Show a link to continue shopping.", "ts": "2026-01-10T10:01:00Z"},
+        {"role": "user", "text": "Keep the total visible too.", "ts": "2026-01-10T10:02:00Z"},
+        {"role": "assistant", "text": "The empty cart will show a zero total and the link.", "ts": "2026-01-10T10:03:00Z"}
+      ]
+    }
+  ]
+}
