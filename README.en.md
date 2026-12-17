@@ -27,6 +27,8 @@ Send **`$history ui`** in Codex to open the local browser interface. Use `$histo
 
 Filter by project or source and select conversations across filters. Choose automatic grouping, separate imports or one manual merge. Review the target folder and the paginated timeline before confirming. Changing the selection or merge settings invalidates the preview. Only **确认导入** (Confirm import) writes to Codex. The results include verification, links and the index backup location where applicable.
 
+Only `$history ui` starts a listener. Installation and other commands leave it off. Run **`$history stop`** to release the port, even after closing the tab. Only one UI can run per CODEX_HOME.
+
 From a terminal, run `bash ~/.agents/skills/history/scripts/launch.sh ui`. Add `--no-open` to print the URL without opening the browser. Keep the process running. The temporary address uses a random port on `127.0.0.1` and includes a private access key. Do not share it. Use **关闭服务** (Stop server) or Ctrl+C to exit. Closing the tab alone leaves the server active until one hour of inactivity.
 
 ## Try it without importing anything

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -66,9 +66,39 @@ test(
     assert.ok((await post('commit', { id: 'invalid', revision })).error)
     await post('list')
     assert.ok((await post('commit', { id, revision })).error)
-    assert.deepEqual(readdirSync(home), [])
+    assert.deepEqual(readdirSync(home), ['.history-bridge-ui.json'])
     const done = once(server, 'exit')
     assert.ok((await post('close')).closed)
     assert.equal((await done)[0], 0)
+    assert.deepEqual(readdirSync(home), [])
   },
 )
+
+test('UI is opt-in, single instance and stoppable across processes', { timeout: 15000 }, async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'history-stop-'))
+  const opts = {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    env: { ...process.env, HOME: home, CODEX_HOME: home },
+  }
+  const cli = 'history/scripts/cli.mjs'
+  const run = (...args) => spawnSync(process.execPath, [cli, ...args], {
+    ...opts, encoding: 'utf8', timeout: 3000,
+  })
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  assert.equal(run('show', '--file', 'examples/demo.json').status, 0)
+  assert.match(run('stop').stdout, /未运行/)
+  assert.deepEqual(readdirSync(home), [])
+  for (const crash of [true, false]) {
+    const server = spawn(process.execPath, [cli, 'ui', '--no-open'], opts)
+    t.after(() => server.kill())
+    const done = once(server, 'exit')
+    const url = new URL(String((await once(server.stdout, 'data'))[0]).trim())
+    assert.match(run('ui', '--no-open').stderr, /已运行/)
+    if (crash) server.kill('SIGKILL')
+    else assert.match(run('stop').stdout, /已停止/)
+    await done
+    await assert.rejects(fetch(url.origin))
+  }
+  assert.match(run('stop').stdout, /未运行/)
+  assert.deepEqual(readdirSync(home), [])
+})

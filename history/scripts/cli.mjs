@@ -7,6 +7,7 @@ import * as fs from 'node:fs'
 import { catalog, home, plan, threadId, write } from './bridge.mjs'
 
 const help = `history ui [关键词] [--all] [--no-open] [--file 路径]    打开本地图形界面
+history stop    停止本地图形界面并释放端口
 history show [关键词] [--source claude] [--project demo-shop] [--all] [--page 2]
 history projects [关键词]     按原目录统计
 history preview 编号... [--tail 5] [--tools]     查看最后几条消息
@@ -150,6 +151,11 @@ async function main() {
     },
   })
   if (cmd === 'help' || v.help) return console.log(help)
+  if (cmd === 'stop') {
+    if (args.length || Object.keys(v).length) throw Error('stop 无需参数')
+    const { stopUI } = await import('./ui.mjs')
+    return stopUI()
+  }
   if (cmd === 'ui') {
     const extra = Object.keys(v).filter(
       (k) => !['all', 'file', 'no-open'].includes(k),

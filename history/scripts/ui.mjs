@@ -1,10 +1,59 @@
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, mkdirSync, writeFileSync, rmSync, linkSync } from 'node:fs'
+import { join } from 'node:path'
 import { spawn } from 'node:child_process'
-import { catalog, plan } from './bridge.mjs'
+import { catalog, plan, home } from './bridge.mjs'
 
 const nonce = () => randomBytes(32).toString('hex')
+
+const state = join(home, '.history-bridge-ui.json')
+
+function currentUI() {
+  let info
+  try {
+    info = JSON.parse(readFileSync(state, 'utf8'))
+  } catch (e) {
+    if (e.code === 'ENOENT') return
+    throw e
+  }
+  const { pid, port, key } = info
+  if (!Number.isInteger(pid) || pid <= 0 || !Number.isInteger(port) ||
+      port < 1 || port > 65535 || !/^[a-f0-9]{64}$/.test(key))
+    throw Error('无效的界面状态文件')
+  try {
+    process.kill(pid, 0) // Only check liveness. Never terminate by stored PID.
+    return info
+  } catch (e) {
+    if (e.code !== 'ESRCH') throw e
+    forget(key)
+  }
+}
+
+function forget(key) {
+  try {
+    if (JSON.parse(readFileSync(state, 'utf8')).key === key) rmSync(state)
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e
+  }
+}
+
+export async function stopUI() {
+  const info = currentUI()
+  if (!info) return console.log('图形界面未运行')
+  const origin = 'http://127.0.0.1:' + info.port
+  const response = await fetch(origin + '/close', {
+    method: 'POST',
+    headers: { origin, authorization: info.key },
+    body: '{}',
+    redirect: 'error',
+    signal: AbortSignal.timeout(5000),
+  })
+  if (response.status === 409) throw Error('操作进行中，请完成后再停止')
+  if (!response.ok || !(await response.json()).closed)
+    throw Error('无法确认界面已停止')
+  console.log('图形界面已停止，端口已释放')
+}
 
 export function startUI({
   describe,
@@ -15,6 +64,8 @@ export function startUI({
   include,
   open,
 }) {
+  if (currentUI()) throw Error('界面已运行。请先执行 $history stop 再启动')
+  const key = nonce()
   const token = nonce()
   const html = readFileSync(new URL('./ui.html', import.meta.url))
   const js = readFileSync(new URL('./ui-client.js', import.meta.url))
@@ -27,6 +78,7 @@ export function startUI({
   const stop = () => {
     clearTimeout(timer)
     server.close()
+    forget(key)
   }
   function touch() {
     clearTimeout(timer)
@@ -52,7 +104,8 @@ export function startUI({
     if (
       req.method !== 'POST' ||
       req.headers.origin !== origin ||
-      req.headers.authorization !== token
+      (req.headers.authorization !== token &&
+        !(req.url === '/close' && req.headers.authorization === key))
     )
       return res.writeHead(403).end()
     res.setHeader('Content-Type', 'application/json')
@@ -72,8 +125,9 @@ export function startUI({
       }
       const body = JSON.parse(raw)
       if (req.url === '/close') {
-        send({ closed: true })
+        res.setHeader('Connection', 'close')
         stop()
+        send({ closed: true })
         return
       }
       if (req.url === '/list') {
@@ -168,6 +222,24 @@ export function startUI({
   })
   server.listen(0, '127.0.0.1', () => {
     origin = 'http://127.0.0.1:' + server.address().port
+    // Publish atomically so simultaneous launches cannot leave two listeners.
+    const tmp = state + '.' + process.pid
+    try {
+      mkdirSync(home, { recursive: true, mode: 0o700 })
+      const info = { pid: process.pid, port: server.address().port, key }
+      writeFileSync(tmp, JSON.stringify(info), { flag: 'wx', mode: 0o600 })
+      linkSync(tmp, state)
+    } catch (e) {
+      server.close()
+      console.error(e.code === 'EEXIST' ? '界面已运行' : e.message)
+      process.exitCode = 1
+      return
+    } finally {
+      rmSync(tmp, { force: true })
+    }
+    process.once('exit', () => forget(key))
+    process.once('SIGINT', stop)
+    process.once('SIGTERM', stop)
     const url = origin + '/#' + token
     console.log(url)
     touch()

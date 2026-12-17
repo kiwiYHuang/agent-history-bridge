@@ -42,6 +42,8 @@ bash ~/.agents/skills/history/scripts/launch.sh ui
 bash history/scripts/launch.sh ui --file examples/demo.json --no-open
 ```
 
+只有 `$history ui` 会启动服务。安装、查询和导入都不会启动它。同一 CODEX_HOME 同时只运行一个界面。用 **`$history stop`** 停止并释放端口，未运行时会直接提示。
+
 每次启动会在 `127.0.0.1` 随机端口提供临时页面。默认打开系统浏览器，`--no-open` 仅打印链接。完整链接包含访问凭证，请勿分享。请保持启动进程运行，关闭页面不会立即停止服务。点击「关闭服务」、在终端按 Ctrl+C 或一小时没有请求时服务退出。示例模式也可写入，请仅预览，除非你确实需要导入示例。
 
 ## 第一次使用
@@ -73,6 +75,7 @@ bash history/scripts/launch.sh merge 37febdfe77 73d1601664 --file examples/demo.
 | 命令 | 用途 |
 | --- | --- |
 | `$history ui [关键词]` | 打开本地图形界面，可预填搜索 |
+| `$history stop` | 停止本地服务，释放端口 |
 | `$history help` | 显示帮助 |
 | `$history projects` | 按原目录统计来源、数量和最近时间 |
 | `$history show` | 默认列出最近 15 条外部对话 |
