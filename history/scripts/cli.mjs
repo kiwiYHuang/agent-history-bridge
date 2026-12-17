@@ -6,7 +6,8 @@ import { DatabaseSync, backup } from 'node:sqlite'
 import * as fs from 'node:fs'
 import { catalog, home, plan, threadId, write } from './bridge.mjs'
 
-const help = `history show [关键词] [--source claude] [--project demo-shop] [--all] [--page 2]
+const help = `history ui [关键词] [--all] [--no-open] [--file 路径]    打开本地图形界面
+history show [关键词] [--source claude] [--project demo-shop] [--all] [--page 2]
 history projects [关键词]     按原目录统计
 history preview 编号... [--tail 5] [--tools]     查看最后几条消息
 history import 编号... [--separate]             同目录同名合并
@@ -131,6 +132,7 @@ async function main() {
   } = parseArgs({
     allowPositionals: true,
     options: {
+      'no-open': { type: 'boolean' },
       page: { type: 'string' },
       limit: { type: 'string' },
       source: { type: 'string' },
@@ -148,6 +150,26 @@ async function main() {
     },
   })
   if (cmd === 'help' || v.help) return console.log(help)
+  if (cmd === 'ui') {
+    const extra = Object.keys(v).filter(
+      (k) => !['all', 'file', 'no-open'].includes(k),
+    )
+    if (extra.length) throw Error('ui 不支持 ' + extra.join(', '))
+    const { startUI } = await import('./ui.mjs')
+    return startUI({
+      describe,
+      commit,
+      verifyIds: async (ids) => {
+        const rows = threadRows()
+        return Promise.all(ids.map((id) => verify(match(rows, id))))
+      },
+      files: (v.file || []).map((f) => resolve(f)),
+      query: args.join(' '),
+      include: !!v.all,
+      open: !v['no-open'],
+    })
+  }
+  if (v['no-open']) throw Error('--no-open 仅用于 ui')
   const list = ['show', 'projects', 'imports'].includes(cmd)
   if (!list && !['preview', 'import', 'merge', 'verify'].includes(cmd))
     throw Error(help)
@@ -255,6 +277,17 @@ async function main() {
     v.name || '',
     !!v['allow-partial'],
   )
+  const report = describe(
+    plans,
+    dbRows,
+    cmd === 'preview' ? positive(v.tail || '3', 20) : 0,
+    v.tools,
+  )
+  if (!v.apply) return out({ readOnly: true, results: report })
+  out(await commit(plans, report))
+}
+
+function describe(plans, dbRows = threadRows(), tail = 0, tools = false) {
   const ids = new Set(dbRows.map((t) => t.code))
   const report = plans.map((p) => {
     const id = threadId(p.key),
@@ -269,12 +302,12 @@ async function main() {
       last: date(msgs.at(-1).t),
       estimated: msgs.filter((m) => !m.exact).length,
       partial: p.partial,
-      exists: cmd === 'preview' ? undefined : ids.has(id),
+      exists: tail ? undefined : ids.has(id),
     }
-    if (cmd === 'preview')
+    if (tail)
       result.tail = msgs
-        .filter((m) => v.tools || !/^\[工具/.test(m.text))
-        .slice(-positive(v.tail || '3', 20))
+        .filter((m) => tools || !/^\[工具/.test(m.text))
+        .slice(-tail)
         .map((m) => ({
           role: m.role,
           time: date(m.t),
@@ -283,7 +316,9 @@ async function main() {
         }))
     return result
   })
-  if (!v.apply) return out({ readOnly: true, results: report })
+  return report
+}
+async function commit(plans, report) {
   if (!fs.existsSync(dbPath)) throw Error('找不到 Codex 数据库')
   let snapshot
   if (report.some((r) => !r.exists)) {
@@ -305,7 +340,7 @@ async function main() {
     (r, i) =>
       (r.status = written[i].startsWith('已存在') ? '已存在' : '已写入'),
   )
-  out({ snapshot, results: report })
+  return { snapshot, results: report }
 }
 process.umask(0o077)
 main().catch((e) => {

@@ -4,7 +4,7 @@
 
 把 Claude Code、WorkBuddy、Antigravity 等工具里的本地对话带到 Codex，按原项目文件夹归类，打开后可以查看历史、继续提问。
 
-这是一个独立的 **Codex Skill**。安装后在聊天框输入 `$history show`，就能查找对话。不需要安装另一个客户端、启动网页或运行常驻服务。
+这是一个独立的 **Codex Skill**。安装后在聊天框输入 **`$history ui`** 打开本地操作界面，或用 `$history show` 直接在聊天中查询。无需额外客户端或常驻服务。
 
 > [!IMPORTANT]
 > 本项目由社区维护。导入会直接写入 Codex 内部的 SQLite 索引和 JSONL 会话文件，兼容性取决于 Codex 版本。首次使用前请备份 Codex 数据目录。只想试用时，可以先运行下方的[只读示例](#用示例试跑)。
@@ -22,6 +22,27 @@ bash Install.command
 ```
 
 安装器把 `history/` 复制到 `~/.agents/skills/history/`。若已存在其他同名 Skill，安装会停止并保留原文件。在 Codex 输入 `$history help`，或从技能选择器中选择 **history**。如果列表未刷新，重新打开 Codex。参见 [OpenAI Skills 文档](https://learn.chatgpt.com/docs/build-skills)。
+
+## 图形界面
+
+在 Codex 聊天框发送 **`$history ui`**。也可以用 `$history ui demo-shop` 预填搜索，或用 `$history ui --all` 包含 Codex 历史。
+
+![示例：选择两个来源，预览合并后的四条消息](docs/history-ui.png)
+
+1. 按标题、来源或项目筛选并勾选对话。切换筛选条件会保留勾选，点击「只看已选」核对范围。
+2. 选择同目录同名合并、单独导入或手动合并。跨项目合并时，从已选记录的现有目录中选择一个目标。
+3. 点击「生成预览」，展开结果检查时间线和目标目录。长对话每页 30 条，可以跳到最新一页。更改选择或选项后需要重新预览。
+4. 点击「确认导入」才会写入。完成后可查看校验结果、备份位置和会话链接。用完点击「关闭服务」。
+
+从终端启动可运行：
+
+```bash
+bash ~/.agents/skills/history/scripts/launch.sh ui
+# 在仓库目录中，仅查看虚构示例，手动打开终端显示的完整链接
+bash history/scripts/launch.sh ui --file examples/demo.json --no-open
+```
+
+每次启动会在 `127.0.0.1` 随机端口提供临时页面。默认打开系统浏览器，`--no-open` 仅打印链接。完整链接包含访问凭证，请勿分享。请保持启动进程运行，关闭页面不会立即停止服务。点击「关闭服务」、在终端按 Ctrl+C 或一小时没有请求时服务退出。示例模式也可写入，请仅预览，除非你确实需要导入示例。
 
 ## 第一次使用
 
@@ -51,6 +72,7 @@ bash history/scripts/launch.sh merge 37febdfe77 73d1601664 --file examples/demo.
 
 | 命令 | 用途 |
 | --- | --- |
+| `$history ui [关键词]` | 打开本地图形界面，可预填搜索 |
 | `$history help` | 显示帮助 |
 | `$history projects` | 按原目录统计来源、数量和最近时间 |
 | `$history show` | 默认列出最近 15 条外部对话 |
@@ -101,7 +123,7 @@ bash history/scripts/launch.sh merge 37febdfe77 73d1601664 --file examples/demo.
 ## 开发与测试
 
 ```bash
-node --test history/scripts/bridge.test.mjs tests/demo.test.mjs
+node --test history/scripts/bridge.test.mjs tests/*.test.mjs
 # 可选：需要 Python 3 和 PATH 中可用的 codex、node
 (cd history/scripts && python3 smoke.py)
 ```

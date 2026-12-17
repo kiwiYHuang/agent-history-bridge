@@ -12,4 +12,4 @@ if [[ -e "$dest" || -L "$dest" ]]; then
 fi
 mkdir -p "$dest"
 cp -R history/. "$dest/"
-echo '已安装。在 Codex 输入 $history show'
+echo '已安装。在 Codex 输入 $history ui 打开界面，或用 $history show 查看列表'
