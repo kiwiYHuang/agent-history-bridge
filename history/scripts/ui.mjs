@@ -3,13 +3,15 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync, mkdirSync, writeFileSync, rmSync, linkSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
-import { catalog, plan, home } from './bridge.mjs'
+import { catalog, plan } from './bridge.mjs'
+import { bridgeHome, detectTarget, getAdapter, listTargets } from './targets.mjs'
 
 const nonce = () => randomBytes(32).toString('hex')
 
-const state = join(home, '.history-bridge-ui.json')
+const stateFile = () => join(bridgeHome(), '.history-bridge-ui.json')
 
 function currentUI() {
+  const state = stateFile()
   let info
   try {
     info = JSON.parse(readFileSync(state, 'utf8'))
@@ -18,8 +20,14 @@ function currentUI() {
     throw e
   }
   const { pid, port, key } = info
-  if (!Number.isInteger(pid) || pid <= 0 || !Number.isInteger(port) ||
-      port < 1 || port > 65535 || !/^[a-f0-9]{64}$/.test(key))
+  if (
+    !Number.isInteger(pid) ||
+    pid <= 0 ||
+    !Number.isInteger(port) ||
+    port < 1 ||
+    port > 65535 ||
+    !/^[a-f0-9]{64}$/.test(key)
+  )
     throw Error('无效的界面状态文件')
   try {
     process.kill(pid, 0) // Only check liveness. Never terminate by stored PID.
@@ -31,6 +39,7 @@ function currentUI() {
 }
 
 function forget(key) {
+  const state = stateFile()
   try {
     if (JSON.parse(readFileSync(state, 'utf8')).key === key) rmSync(state)
   } catch (e) {
@@ -59,16 +68,20 @@ export function startUI({
   describe,
   commit,
   verifyIds,
+  defaultTarget = detectTarget(),
+  targets = listTargets(),
   files,
   query,
   include,
   open,
 }) {
-  if (currentUI()) throw Error('界面已运行。请先执行 $history stop 再启动')
+  if (currentUI()) throw Error('界面已运行。请先执行 history stop 再启动')
   const key = nonce()
   const token = nonce()
   const html = readFileSync(new URL('./ui.html', import.meta.url))
   const js = readFileSync(new URL('./ui-client.js', import.meta.url))
+  const homeDir = bridgeHome()
+  const state = stateFile()
   let origin,
     tasks,
     revision,
@@ -133,7 +146,10 @@ export function startUI({
       if (req.url === '/list') {
         preview = null
         revision = nonce()
-        const all = body.all ?? include
+        const targetAgent = body.targetAgent
+          ? getAdapter(body.targetAgent).id
+          : defaultTarget
+        const all = body.all ?? (include || targetAgent !== 'codex')
         tasks = await catalog(files, {
           env: { ...process.env, HISTORY_SKIP_CODEX: all ? '0' : '1' },
         })
@@ -142,6 +158,8 @@ export function startUI({
           revision,
           query,
           all,
+          defaultTarget: targetAgent,
+          targets,
           rows: tasks.map(
             ({ title, source, path, root, updatedAt, archived }, id) => ({
               id,
@@ -165,6 +183,10 @@ export function startUI({
           !['same', 'merge', 'separate'].includes(body.mode)
         )
           throw Error('请先选择会话和合并方式')
+        const targetAgent = body.targetAgent
+          ? getAdapter(body.targetAgent).id
+          : defaultTarget
+        const adapter = getAdapter(targetAgent)
         const selected = [...new Set(body.ids)].map((i) => {
           if (!Number.isInteger(i) || !tasks[i]) throw Error('无效编号')
           return tasks[i]
@@ -172,8 +194,12 @@ export function startUI({
         const merging = body.mode === 'merge'
         if (merging && selected.length < 2)
           throw Error('手动合并至少需要两条会话')
-        if (!merging && selected.some((t) => t.source === 'codex'))
-          throw Error('已选 Codex 会话，请选择手动合并')
+        if (
+          !merging &&
+          adapter.sourceKey &&
+          selected.some((t) => t.source === adapter.sourceKey)
+        )
+          throw Error(`已选 ${adapter.label} 会话，请选择手动合并`)
         const roots = new Set(selected.map((t) => t.root).filter(Boolean))
         if (body.target && (!merging || !roots.has(body.target)))
           throw Error('目标必须是已选会话的有效目录')
@@ -186,9 +212,9 @@ export function startUI({
           merging ? String(body.name || '').trim() : '',
           body.partial === true,
         )
-        const report = describe(plans)
-        preview = { plans, report, id: nonce() }
-        return send({ id: preview.id, report })
+        const report = describe(plans, targetAgent)
+        preview = { plans, report, targetAgent, id: nonce() }
+        return send({ id: preview.id, target: targetAgent, report })
       }
       if (!preview || preview.id !== body.id)
         throw Error('预览已失效，请重新预览')
@@ -203,11 +229,14 @@ export function startUI({
         return send(messages.slice(body.offset, body.offset + 30))
       }
       if (req.url === '/commit') {
-        const { plans, report } = preview
+        const { plans, report, targetAgent } = preview
         preview = null
-        const result = await commit(plans, report)
+        const result = await commit(plans, report, targetAgent)
         try {
-          await verifyIds(report.map((r) => r.id))
+          await verifyIds(
+            report.map((r) => r.id),
+            targetAgent,
+          )
         } catch (e) {
           result.warning = '已写入，但校验未完成。' + e.message
         }
@@ -225,7 +254,7 @@ export function startUI({
     // Publish atomically so simultaneous launches cannot leave two listeners.
     const tmp = state + '.' + process.pid
     try {
-      mkdirSync(home, { recursive: true, mode: 0o700 })
+      mkdirSync(homeDir, { recursive: true, mode: 0o700 })
       const info = { pid: process.pid, port: server.address().port, key }
       writeFileSync(tmp, JSON.stringify(info), { flag: 'wx', mode: 0o600 })
       linkSync(tmp, state)

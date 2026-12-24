@@ -13,9 +13,9 @@ test('install, list, preview, dry-run, merge, verify and retry in a temporary ho
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const options = {
     cwd: root,
-    env: { ...process.env, HOME: home, CODEX_HOME: home },
+    env: { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: home },
   }
-  execFileSync('bash', ['Install.command'], options)
+  execFileSync(process.execPath, ['install.mjs'], options)
   const cli = join(home, '.agents/skills/history/scripts/cli.mjs')
   const run = (...args) =>
     JSON.parse(execFileSync(process.execPath, [cli, ...args], options))
@@ -25,7 +25,7 @@ test('install, list, preview, dry-run, merge, verify and retry in a temporary ho
   const ids = list.rows.map((x) => x.id).sort()
   assert.deepEqual(ids, ['37febdfe77', '73d1601664'])
   assert.equal(run('preview', ids[0], ...demo).results[0].tail.length, 2)
-  const args = ['merge', ...ids, ...demo, '--folder', home]
+  const args = ['merge', ...ids, ...demo, '--folder', home, '--target', 'codex']
   const dry = run(...args)
   assert.equal(dry.readOnly, true)
   assert.equal(dry.results[0].count, 4)
@@ -43,9 +43,9 @@ test('install, list, preview, dry-run, merge, verify and retry in a temporary ho
   const first = run(...args, '--apply')
   assert.ok(existsSync(join(first.snapshot, 'state_5.sqlite')))
   assert.equal(first.results[0].id, dry.results[0].id)
-  const [verified] = run('verify', first.results[0].id)
+  const [verified] = run('verify', first.results[0].id, '--target', 'codex')
   assert.equal(verified.messages, 4)
   assert.ok(verified.project)
   assert.equal(run(...args, '--apply').results[0].exists, true)
-  assert.equal(run('imports').total, 1)
+  assert.equal(run('imports', '--target', 'codex').total, 1)
 })

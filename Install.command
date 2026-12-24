@@ -2,14 +2,12 @@
 set -eu
 umask 077
 cd "$(dirname "$0")"
-bash history/scripts/launch.sh help >/dev/null
-dest="$HOME/.agents/skills/history"
-mkdir -p "$HOME/.agents/skills"
-if [[ -e "$dest" || -L "$dest" ]]; then
-  if [[ -L "$dest" || ! -f "$dest/.history-bridge" ]]; then
-    echo "已有其他同名 Skill，未覆盖 $dest"; exit 1
+for nodebin in node /Applications/{ChatGPT,Codex}.app/Contents/Resources/node /opt/homebrew/bin/node /usr/local/bin/node; do
+  if command -v "$nodebin" >/dev/null 2>&1 || [ -x "$nodebin" ]; then
+    if "$nodebin" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' 2>/dev/null; then
+      exec "$nodebin" install.mjs "$@"
+    fi
   fi
-fi
-mkdir -p "$dest"
-cp -R history/. "$dest/"
-echo '已安装。在 Codex 输入 $history ui 打开界面，或用 $history show 查看列表'
+done
+echo 'Node.js 24+ required. 请安装 Node.js 24 或以上版本。' >&2
+exit 1

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>历史对话导入 · Codex</title>
+  <title>Agent History Bridge · 通用历史对话桥接</title>
   <style>
     * {
       box-sizing: border-box;
@@ -251,6 +251,15 @@
       background: var(--light);
       margin-left: 6%;
     }
+    code.cmd {
+      display: inline-block;
+      background: white;
+      border: 1px solid var(--edge);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 12px;
+      margin-top: 4px;
+    }
     nav {
       display: flex;
       gap: 8px;
@@ -315,11 +324,15 @@
           <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v9m-4-4 4 4 4-4" />
         </svg>
         <div>
-          <h1>历史对话导入</h1>
-          <small>Codex History · 仅在本机运行</small>
+          <h1>Agent History Bridge</h1>
+          <small>通用历史对话桥接 · 仅在本机运行</small>
         </div>
       </div>
       <div class="row">
+        <label class="row" style="gap: 6px">
+          <small style="display: inline">导入目标</small>
+          <select id="targetAgent" aria-label="导入目标"></select>
+        </label>
         <button id="scan">重新扫描</button><button id="close">关闭服务</button>
       </div>
     </header>
@@ -328,7 +341,7 @@
         <div class="top">
           <div class="row between">
             <h2>选择对话</h2>
-            <label><input type="checkbox" id="all" />包含 Codex</label>
+            <label><input type="checkbox" id="all" />包含全部来源（含 Codex）</label>
           </div>
           <input
             type="search"

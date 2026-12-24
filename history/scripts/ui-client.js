@@ -11,7 +11,7 @@ if (location.hash) {
   history.replaceState(null, '', '/')
 }
 const picked = new Set()
-let includeCodex = false,
+let includeAll = false,
   revision,
   rows = [],
   visible = [],
@@ -48,7 +48,7 @@ async function run(fn) {
   } catch (e) {
     note(
       e.message === 'Failed to fetch'
-        ? '服务已关闭或超时，请重新运行 $history ui。'
+        ? '服务已关闭或超时，请重新启动 history ui。'
         : e.message,
     )
   } finally {
@@ -75,7 +75,7 @@ function reset() {
     'view',
     picked.size ? '已选 ' + picked.size + ' 条对话' : '还没有选择对话',
     picked.size
-      ? '选择导入方式，点击「生成预览」核对内容和目标目录。'
+      ? '确认导入目标与方式后，点击「生成预览」核对内容和目标目录。'
       : '勾选要导入的对话，支持跨来源、跨项目选择。',
   )
   $('options').hidden = $('mode').value !== 'merge'
@@ -144,7 +144,7 @@ function render() {
 }
 function scan(initial = false) {
   if (!initial && picked.size && !confirm('重新扫描会清除已选会话，继续吗？')) {
-    $('all').checked = includeCodex
+    $('all').checked = includeAll
     return
   }
   return run(async () => {
@@ -152,7 +152,12 @@ function scan(initial = false) {
     empty('list', '正在扫描本机历史…', '文件较多时可能需要几秒钟。')
     let data
     try {
-      data = await api('list', initial ? {} : { all: $('all').checked })
+      data = await api(
+        'list',
+        initial
+          ? {}
+          : { all: $('all').checked, targetAgent: $('targetAgent').value },
+      )
     } catch (e) {
       rows = []
       picked.clear()
@@ -166,7 +171,15 @@ function scan(initial = false) {
     rows = data.rows
     only = false
     picked.clear()
-    $('all').checked = includeCodex = data.all
+    $('all').checked = includeAll = data.all
+    if (initial && Array.isArray(data.targets)) {
+      const sel = $('targetAgent')
+      sel.replaceChildren()
+      for (const t of data.targets) {
+        const label = t.available ? t.label : `${t.label}（未检测到）`
+        sel.add(new Option(label, t.id, false, t.id === data.defaultTarget))
+      }
+    }
     if (initial) $('search').value = data.query
     for (const [id, label, values] of [
       ['source', '全部来源', rows.map((t) => t.source)],
@@ -182,6 +195,7 @@ function scan(initial = false) {
 }
 $('scan').onclick = () => scan()
 $('all').onchange = () => scan()
+$('targetAgent').onchange = () => reset()
 for (const id of ['source', 'search', 'project'])
   $(id).oninput = () => {
     only = false
@@ -251,6 +265,7 @@ $('preview').onclick = () =>
     const data = await api('preview', {
       ids: [...picked],
       mode: $('mode').value,
+      targetAgent: $('targetAgent').value,
       name: $('name').value,
       target: merge ? $('target').value : '',
       partial: $('partial').checked,
@@ -262,11 +277,7 @@ $('preview').onclick = () =>
     $('view').replaceChildren(
       el(
         'strong',
-        '预计新增 ' +
-          added +
-          ' 条会话 · 共 ' +
-          total.toLocaleString() +
-          ' 则消息',
+        `目标：${data.target} · 预计新增 ${added} 条会话 · 共 ${total.toLocaleString()} 则消息`,
       ),
     )
     for (const [index, r] of data.report.entries()) {
@@ -302,7 +313,7 @@ $('preview').onclick = () =>
         await page(box, index, 0, r.count)
       }
     }
-    if (!added) note('全部已存在，确认后可查看原会话链接，不会重复创建。')
+    if (!added) note('全部已存在，确认后可查看原会话链接或路径，不会重复创建。')
   })
 $('commit').onclick = () =>
   run(async () => {
@@ -314,14 +325,23 @@ $('commit').onclick = () =>
     $('view').replaceChildren(
       el(
         'strong',
-        result.warning ? '导入完成，请检查校验提示' : '导入完成，校验通过',
+        result.warning
+          ? `导入完成（${result.target}），请检查校验提示`
+          : `导入完成（${result.target}），校验通过`,
       ),
     )
     for (const r of result.results) {
-      const p = el('div', r.status + ' · ', 'result'),
-        link = el('a', r.title)
-      link.href = 'codex://threads/' + encodeURIComponent(r.id)
-      p.append(link, el('small', r.id))
+      const p = el('div', r.status + ' · ', 'result')
+      if (r.url) {
+        const link = el('a', r.title)
+        link.href = r.url
+        p.append(link)
+      } else {
+        p.append(el('strong', r.title))
+      }
+      p.append(el('small', 'ID · ' + r.id))
+      if (r.command) p.append(el('code', r.command, 'cmd'))
+      if (r.path) p.append(el('small', '文件 · ' + r.path))
       $('view').append(p)
     }
     if (result.snapshot)
