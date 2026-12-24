@@ -1,12 +1,12 @@
 # Agent History Bridge
 
-[English](README.en.md) · [命令速查](#命令速查) · [支持的来源与目标](#支持的来源与目标) · [常见问题](#常见问题)
+简体中文 · [繁體中文](README.zh-TW.md) · [English](README.en.md)
 
 **通用的跨 Coding Agent 历史对话桥接 Skill + 本地图形界面。**
 
-把 Claude Code、Codex、OpenCode、WorkBuddy、CodeBuddy、Antigravity、Pi 等工具里的本地对话，自由迁移、合并到你正在使用的目标 Agent 中（支持写入 **Codex**、**Claude Code**、**OpenCode**，或导出为 **通用 Markdown** 供任意 Agent 接续上下文）。
+将 **Claude Code**、**Codex**、**OpenCode**、**WorkBuddy**、**CodeBuddy**、**Antigravity**、**Pi** 等工具的本地历史对话自由迁移、合并到你正在使用的目标 Agent（支持原生写入 **Codex**、**Claude Code**、**OpenCode**，或导出为 **通用 Markdown** 供任意 Agent 接续上下文）。
 
-无需特定 IDE 插件模式，也不需要常驻后台服务——安装后在任意支持 Skills 的 Agent 中说「打开 history ui」（或在 Codex 中输入 `$history ui`），即可在 `127.0.0.1` 打开本机操作界面。
+无需特定 IDE 插件模式，也无需常驻后台服务——安装后在任意支持 Skills 的 Agent 中要求打开 `history ui`（或在 Codex 中输入 `$history ui`），即可在 `127.0.0.1` 打开本机可视化操作界面。
 
 > [!IMPORTANT]
 > 本项目由社区维护。写入目标 Agent 的本地数据库或会话文件前会自动备份，但兼容性仍取决于对应 Agent 的版本。首次写入前建议备份目标数据目录；只想试用时，可以先运行下方的[只读示例](#用示例试跑)。
@@ -19,25 +19,25 @@
 git clone https://github.com/kiwiYHuang/agent-history-bridge.git
 cd agent-history-bridge
 
-# 方式一：跨平台通用安装（推荐，macOS / Linux / Windows 皆可用）
+# 方式一：跨平台通用安装（推荐，macOS / Linux / Windows 均适用）
 node install.mjs
 
-# 若希望同时安装到已检测到的 ~/.claude/skills 与 ~/.config/opencode/skills：
+# 同时安装到本机已检测到的 ~/.claude/skills 与 ~/.config/opencode/skills：
 node install.mjs --all-agents
 ```
 
-- **macOS**：也可以下载 ZIP 解压后双击 `Install.command`。
-- **Windows**：也可以运行 `powershell -ExecutionPolicy Bypass -File .\Install.ps1`。
+- **macOS**：也可下载 ZIP 解压后双击 `Install.command`。
+- **Windows**：也可运行 `powershell -ExecutionPolicy Bypass -File .\Install.ps1`。
 
-默认会将 `history/` 安装到 `~/.agents/skills/history/`（若已存在非本工具安装的同名 Skill 会停止并保留原文件）。
+默认将 `history/` 安装到 `~/.agents/skills/history/`（若已存在非本工具安装的同名 Skill，安装会停止并保留原文件）。
 
 ## 图形界面
 
-在聊天框告诉你的 Agent **「运行 history ui」**（Codex 中可直接输入 **`$history ui`**），或直接从终端启动：
+在聊天框告诉你的 Agent **「打开 history ui」**（Codex 中可直接输入 **`$history ui`**），或直接从终端启动：
 
 ```bash
 node ~/.agents/skills/history/scripts/cli.mjs ui
-# 仅查看仓库自带的虚构示例（不扫描本机历史）
+# 仅使用仓库自带的虚构示例（不扫描本机历史）
 node history/scripts/cli.mjs ui --file examples/demo.json --no-open
 ```
 
@@ -45,10 +45,10 @@ node history/scripts/cli.mjs ui --file examples/demo.json --no-open
 
 1. 在右上角选择 **导入目标**（`Codex`、`Claude Code`、`OpenCode` 或 `通用 Markdown`；默认自动检测当前宿主 Agent）。
 2. 按标题、来源或项目筛选并勾选对话，支持跨来源、跨项目选择。
-3. 选择「同目录同名合并」「每条单独导入」或「手动合并为一条」，点击 **「生成预览」** 检查时间线与目标目录。
+3. 选择「同目录下合并同名对话」「每条单独导入」或「手动合并为一条」，点击 **「生成预览」** 检查时间线与目标目录。
 4. 点击 **「确认导入」** 才会实际写入，完成后自动校验并显示打开链接、恢复命令（如 `claude --resume <ID>` / `opencode -s <ID>`）或导出的 Markdown 路径。用完点击 **「关闭服务」**。
 
-每次启动仅监听 `127.0.0.1` 随机端口并附带一次性访问凭证，一小时无请求自动退出；也可随时用 `history stop` 停止。
+每次启动仅监听 `127.0.0.1` 随机端口并附带一次性访问凭证，一小时无请求自动退出；也可随时运行 `history stop` 停止。
 
 ## 用示例试跑（只读）
 
@@ -62,9 +62,9 @@ node history/scripts/cli.mjs merge 37febdfe77 73d1601664 --file examples/demo.js
 
 ### 可读取的来源（Source）
 
-| 来源 | `--source` | 说明 |
+| 来源 | `--source` | 读取范围 |
 | --- | --- | --- |
-| Claude Code | `claude` | 本机 `~/.claude/projects` JSONL 与 `custom-title.json`、`memory/*.md` |
+| Claude Code | `claude` | 本机 `~/.claude/projects` JSONL、`custom-title.json` 与 `memory/*.md` |
 | Codex | `codex` | 本机 `~/.codex/sessions` 与 `state_5.sqlite` |
 | OpenCode | `opencode` | 本机 `opencode.db`（兼容新旧 SQLite 表结构） |
 | WorkBuddy / CodeBuddy | `workbuddy` / `codebuddy` | 本机项目逐字稿与数据库标题 |
@@ -78,7 +78,7 @@ node history/scripts/cli.mjs merge 37febdfe77 73d1601664 --file examples/demo.js
 | --- | --- | --- |
 | **Codex** | `codex` | 写入 `rollout-*.jsonl` + `state_5.sqlite`（自动备份），通过 `codex://threads/<ID>` 打开 |
 | **Claude Code** | `claude` | 写入 `~/.claude/projects/<encoded-cwd>/<ID>.jsonl` + `custom-title.json`，通过 `claude --resume <ID>` 续聊 |
-| **OpenCode** | `opencode` | 写入 `opencode.db`（自动检测 `session_v2`/`session` 结构并备份），通过 `opencode -s <ID>` 续聊 |
+| **OpenCode** | `opencode` | 写入 `opencode.db`（自动检测 `session_v2` / `session` 表结构并备份），通过 `opencode -s <ID>` 续聊 |
 | **通用 Markdown** | `markdown` | 导出到 `~/.agent-history-bridge/exports/*.md`，适用于 Antigravity、Cursor、Pi 或任意其他 Agent |
 
 ## 命令速查
@@ -100,10 +100,17 @@ node ~/.agents/skills/history/scripts/cli.mjs <子命令> [参数]
 | `imports [关键词] [--target 目标]` | 列出已由本工具导入的会话与打开方式 |
 | `verify ID [--target 目标]` | 核对已写入会话的消息完整性与时间顺序 |
 
+## 数据安全与保护
+
+- **默认只读**：`import` 与 `merge` 默认仅预演，显式传入 `--apply` 或在界面点击「确认导入」才会写入。
+- **自动备份**：写入 `state_5.sqlite`（Codex）或 `opencode.db`（OpenCode）前自动创建 SQLite 备份与 `plan.json`。
+- **幂等防重**：相同内容与目标目录重复导入时自动跳过，不产生重复会话，且始终保留原始记录。
+- **纯本地运行**：所有扫描、合并与 Web UI 均在本机执行，不上传任何对话数据至第三方服务。
+
 ## 常见问题
 
-- **如何卸载？** 运行 `node install.mjs --uninstall`（如曾用 `--all-agents` 安装，加上 `--all-agents`），已导入的会话会被保留。
-- **跨平台支持？** 已通过 Node.js 24 原生支持 macOS、Linux 与 Windows，无需 Bash 或第三方 npm 依赖。
+- **如何更新与卸载？** 在仓库目录执行 `git pull --ff-only` 后重新运行 `node install.mjs`。卸载请运行 `node install.mjs --uninstall`（若曾使用 `--all-agents`，请一并加上 `--all-agents`），已导入的会话会保留。
+- **跨平台支持？** 通过 Node.js 24 原生支持 macOS、Linux 与 Windows，无需 Bash 或第三方 npm 依赖。
 
 ## 开发与测试
 
